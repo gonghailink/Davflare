@@ -1,4 +1,4 @@
-name = "davflare"
+name = "nexuscloud"
 pages_build_output_dir = "build"
 compatibility_date = "2024-06-20"
 
@@ -10,7 +10,7 @@ WEBDAV_PUBLIC_READ = "0"
 
 [[r2_buckets]]
 binding = "BUCKET"
-bucket_name = "webdav"
+bucket_name = "nexuscloud"
 
 # Optional overwrite history. Create a separate private bucket with lifecycle
 # rules first. Never point this binding at the main BUCKET.
