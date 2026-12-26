@@ -1,3 +1,4 @@
+import { usePendingAction } from "./app/usePendingAction";
 import { alpha } from "@mui/material/styles";
 import { useState } from "react";
 import {
@@ -50,6 +51,7 @@ import { warmShadow } from "./app/theme";
 
 export type ExplorerSection =
   | "folder"
+  | "mounts"
   | "shares"
   | "trash"
   | "sites"
@@ -107,7 +109,7 @@ function ExplorerBar({
   onCreateFolder: () => void;
   onOpenTextPad: () => void;
   onOpenPasteShare: () => void;
-  onPaste: () => void;
+  onPaste: () => void | Promise<void>;
   canPaste: boolean;
   clipboardCount: number;
   clipboardMode: "copy" | "cut" | null;
@@ -126,11 +128,12 @@ function ExplorerBar({
   recents: RecentEntry[];
   onOpenRecent: (entry: RecentEntry) => void;
 }) {
+  const { pending, run } = usePendingAction();
   const [secondaryAnchor, setSecondaryAnchor] = useState<HTMLElement | null>(null);
   const [uploadAnchor, setUploadAnchor] = useState<null | HTMLElement>(null);
   const [sortAnchor, setSortAnchor] = useState<null | HTMLElement>(null);
   const [recentAnchor, setRecentAnchor] = useState<null | HTMLElement>(null);
-  const { flags } = useFeatures();
+  const { flags, config } = useFeatures();
 
   const changeSort = (field: SortField) => {
     onSortChange({
@@ -272,6 +275,11 @@ function ExplorerBar({
             <ToggleButton value="shares" aria-label={strings.shares}>
               {strings.shares}
             </ToggleButton>
+            {config?.mountsEnabled && (
+              <ToggleButton value="mounts" aria-label={strings.externalStorage}>
+                {strings.externalStorage}
+              </ToggleButton>
+            )}
             {flags.sites && (
               <ToggleButton value="sites" aria-label={strings.sitesSection}>
                 {strings.sitesSection}
@@ -372,7 +380,8 @@ function ExplorerBar({
                 size="small"
                 variant="outlined"
                 startIcon={<PasteIcon />}
-                onClick={onPaste}
+                loading={pending}
+                onClick={() => run(onPaste)}
               >
                 {strings.paste}
                 {clipboardCount > 0 ? translate("itemsSuffix", { count: clipboardCount }) : ""}
