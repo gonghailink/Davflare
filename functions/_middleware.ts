@@ -166,6 +166,24 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
   if (isSitesHost(host, context.env.SITES_HOST)) {
     // Team workbench chat inbox: password-gated POST writes a message file
     // into the drive so the team can pick it up (slug "admin" only).
+    if (url.pathname === "/admin/login") {
+      const config = await loadSiteConfig(context.env.BUCKET, "admin");
+      if (method === "POST" && config?.passwordHash) {
+        const form = await context.request.formData().catch(() => null);
+        const pw = form ? String(form.get("password") || "") : "";
+        const probe = new Request(context.request.url, { headers: { Authorization: "Basic " + btoa(":" + pw) } });
+        if (await sitePasswordAuthorized(probe, config.passwordHash)) {
+          return new Response(null, { status: 303, headers: { Location: "/admin/", "Set-Cookie": `wb_auth=${config.passwordHash}; Path=/admin; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` } });
+        }
+      }
+      return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nexus Prime 团队工作室</title><body style="font-family:sans-serif;background:#14102e;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0"><form method="post" style="background:rgba(255,255,255,.08);padding:28px;border-radius:20px;width:min(320px,86vw)"><h2>🛸 Nexus Prime 团队工作室</h2><p>输入网盘登录密码</p><input name="password" type="password" autocomplete="current-password" style="width:100%;padding:12px;border-radius:12px;border:0;box-sizing:border-box"><button style="width:100%;margin-top:14px;padding:12px;border-radius:12px;border:0;background:#7c5cff;color:#fff;font-size:16px">进入工作室</button></form>`, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+    }
+    if (method === "GET" && (url.pathname === "/admin/" || url.pathname === "/admin")) {
+      const config = await loadSiteConfig(context.env.BUCKET, "admin");
+      if (config?.passwordHash && !(await sitePasswordAuthorized(context.request, config.passwordHash))) {
+        return Response.redirect(new URL("/admin/login", context.request.url).toString(), 303);
+      }
+    }
     if ((method === "GET" && url.pathname === "/admin/chat-history") || url.pathname === "/admin/chat-ws") {
       const config = await loadSiteConfig(context.env.BUCKET, "admin");
       const cookieOk = !!config?.passwordHash && (context.request.headers.get("cookie") || "").includes(`wb_auth=${config.passwordHash}`);

@@ -57,6 +57,7 @@ export async function sitePasswordAuthorized(
   request: Request,
   passwordHash: string
 ): Promise<boolean> {
+  if ((request.headers.get("cookie") || "").includes(`wb_auth=${passwordHash}`)) return true;
   const creds = parseBasicAuthHeader(request.headers.get("Authorization") || "");
   if (!creds || !creds.password) return false;
   const incoming = await sha256Hex(creds.password);
