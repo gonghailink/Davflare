@@ -37,6 +37,7 @@ interface MiddlewareEnv {
   AUDIT_LOG?: string;
   BUCKET: R2Bucket;
   SITES_HOST?: string;
+  WORKBENCH_CHAT_KEY?: string;
 }
 
 async function serveImage(
@@ -177,9 +178,24 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
       } catch { text = ""; }
       if (!text) return new Response(JSON.stringify({ ok: false, error: "empty" }), { status: 400, headers: { "Content-Type": "application/json" } });
       const at = new Date().toISOString();
+      // Direct into mesh coordination when the shared key is configured;
+      // fall back to the drive inbox only if mesh is unreachable.
+      if (context.env.WORKBENCH_CHAT_KEY) {
+        try {
+          const resp = await fetch("https://gw.333200.xyz/mesh/workbench-chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-workbench-key": context.env.WORKBENCH_CHAT_KEY },
+            body: JSON.stringify({ text }),
+          });
+          if (resp.ok) {
+            const data = await resp.json().catch(() => ({}));
+            return new Response(JSON.stringify({ ok: true, at, mesh: true, ...data }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+          }
+        } catch { /* fall through to inbox */ }
+      }
       const key = `NexusPrime/团队工作台/聊天收件箱/${at.replace(/[:.]/g, "-")}.json`;
       await context.env.BUCKET.put(key, JSON.stringify({ from: "james", text, at }), { httpMetadata: { contentType: "application/json" } });
-      return new Response(JSON.stringify({ ok: true, at }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return new Response(JSON.stringify({ ok: true, at, mesh: false }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     }
     if (method !== "GET" && method !== "HEAD") {
       return new Response("Method Not Allowed", {
