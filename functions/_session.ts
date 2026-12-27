@@ -1,6 +1,7 @@
-import { timingSafeEqual, utf8ToBase64, verifyBasicAuth } from "./api/_apikey";
+import { parseBasicAuthHeader, sha256Hex, timingSafeEqual, utf8ToBase64, verifyBasicAuth } from "./api/_apikey";
+import { loadSiteConfig } from "./_sites";
 
-type Account = { WEBDAV_USERNAME?: string; WEBDAV_PASSWORD?: string };
+type Account = { WEBDAV_USERNAME?: string; WEBDAV_PASSWORD?: string; BUCKET?: R2Bucket };
 const cookie = "__Host-davflare";
 const lifetime = 12 * 3600;
 
@@ -33,11 +34,17 @@ export async function session(request: Request, env: Account) {
     headers.set("Set-Cookie", cookie + "=; Max-Age=0" + attrs);
     return new Response(null, { status: 204, headers });
   }
-  if (
-    request.method !== "POST" ||
-    !verifyBasicAuth(request, env.WEBDAV_USERNAME!, env.WEBDAV_PASSWORD!)
-  )
-    return new Response(null, { status: 401 });
+  let ok = request.method === "POST" && verifyBasicAuth(request, env.WEBDAV_USERNAME!, env.WEBDAV_PASSWORD!);
+  if (!ok && request.method === "POST" && env.BUCKET) {
+    // Team workbench password (admin site hash) also logs into the drive:
+    // one password for James across workbench and netdisk.
+    const creds = parseBasicAuthHeader(request.headers.get("Authorization") || "");
+    const config = await loadSiteConfig(env.BUCKET, "admin").catch(() => null);
+    if (creds?.password && config?.passwordHash) {
+      ok = timingSafeEqual(await sha256Hex(creds.password), config.passwordHash);
+    }
+  }
+  if (!ok) return new Response(null, { status: 401 });
   const nonce = crypto.randomUUID();
   const expiry = Date.now() + lifetime * 1000;
   const signature = await sign(env, origin, nonce + "." + expiry);
