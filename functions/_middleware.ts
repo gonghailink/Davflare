@@ -163,6 +163,24 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
   const method = context.request.method.toUpperCase();
 
   if (isSitesHost(host, context.env.SITES_HOST)) {
+    // Team workbench chat inbox: password-gated POST writes a message file
+    // into the drive so the team can pick it up (slug "admin" only).
+    if (method === "POST" && url.pathname === "/admin/chat") {
+      const config = await loadSiteConfig(context.env.BUCKET, "admin");
+      if (!config?.passwordHash || !(await sitePasswordAuthorized(context.request, config.passwordHash))) {
+        return sitesUnauthorized();
+      }
+      let text = "";
+      try {
+        const body = await context.request.json() as { text?: unknown };
+        text = typeof body?.text === "string" ? body.text.trim().slice(0, 4000) : "";
+      } catch { text = ""; }
+      if (!text) return new Response(JSON.stringify({ ok: false, error: "empty" }), { status: 400, headers: { "Content-Type": "application/json" } });
+      const at = new Date().toISOString();
+      const key = `NexusPrime/团队工作台/聊天收件箱/${at.replace(/[:.]/g, "-")}.json`;
+      await context.env.BUCKET.put(key, JSON.stringify({ from: "james", text, at }), { httpMetadata: { contentType: "application/json" } });
+      return new Response(JSON.stringify({ ok: true, at }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
     if (method !== "GET" && method !== "HEAD") {
       return new Response("Method Not Allowed", {
         status: 405,
