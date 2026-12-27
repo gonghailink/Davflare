@@ -225,7 +225,7 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
             body: JSON.stringify({ text }),
           });
           if (resp.ok) {
-            const data = await resp.json().catch(() => ({}));
+            const data = await resp.json().catch(() => ({})) as Record<string, unknown>;
             return new Response(JSON.stringify({ ok: true, at, mesh: true, ...data }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
           }
         } catch { /* fall through to inbox */ }
