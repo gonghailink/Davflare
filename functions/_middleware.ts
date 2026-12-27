@@ -166,6 +166,9 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
   if (isSitesHost(host, context.env.SITES_HOST)) {
     // Team workbench chat inbox: password-gated POST writes a message file
     // into the drive so the team can pick it up (slug "admin" only).
+    if (url.pathname === "/admin/logout") {
+      return new Response(null, { status: 303, headers: { Location: "/admin/login", "Set-Cookie": "wb_auth=; Path=/admin; HttpOnly; Secure; SameSite=Lax; Max-Age=0" } });
+    }
     if (url.pathname === "/admin/login") {
       const config = await loadSiteConfig(context.env.BUCKET, "admin");
       if (method === "POST" && config?.passwordHash) {
