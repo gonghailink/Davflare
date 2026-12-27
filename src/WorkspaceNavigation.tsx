@@ -9,6 +9,8 @@ import {
   Typography,
 } from "@mui/material";
 import {
+  LayersOutlined,
+  HomeOutlined,
   BookmarksOutlined,
   Close,
   FolderOutlined,
@@ -20,6 +22,7 @@ import {
   PushPinOutlined,
   AutoAwesomeOutlined,
 } from "@mui/icons-material";
+import SponsorButton from "./SponsorButton";
 import StorageSummary from "./StorageSummary";
 import { useFeatures } from "./app/features";
 import { Route } from "./app/route";
@@ -44,15 +47,18 @@ export default function WorkspaceNavigation({
   const { flags, config } = useFeatures();
   const { items, remove } = useFolderShortcuts();
   type Link = {
-    kind: "folder" | "shares" | "trash" | "sites" | "images" | "mounts";
+    kind: "home" | "bookmarks" | "collections" | "folder" | "shares" | "trash" | "sites" | "images" | "mounts";
     label: string;
     icon: JSX.Element;
   };
   const workspace: Link[] = [
+    { kind: "home", label: getLang() === "zh" ? "工作台" : "Home", icon: <HomeOutlined /> },
     { kind: "folder", label: strings.files, icon: <FolderOutlined /> },
     { kind: "shares", label: strings.shares, icon: <ShareOutlined /> },
     { kind: "trash", label: strings.trash, icon: <DeleteOutline /> },
   ];
+  workspace.splice(2,0,{kind:"collections",label:getLang()==="zh"?"主题集合":"Collections",icon:<LayersOutlined/>});
+  if(onBookmarks)workspace.splice(2,0,{kind:"bookmarks",label:getLang()==="zh"?"书签库":"Bookmarks",icon:<BookmarksOutlined/>});
   if (config?.mountsEnabled) workspace.push({ kind: "mounts", label: strings.externalStorage, icon: <Language /> });
   const apps: Link[] = [];
   if (flags.sites)
@@ -97,7 +103,7 @@ export default function WorkspaceNavigation({
                     key={link.kind}
                     selected={route.kind === link.kind}
                     onClick={() =>
-                      navigate(
+                      link.kind==="bookmarks" ? onBookmarks?.() : navigate(
                         link.kind === "folder"
                           ? { kind: "folder", path: "" }
                           : { kind: link.kind }
@@ -127,10 +133,6 @@ export default function WorkspaceNavigation({
             </Box>
           )
       )}
-      {onBookmarks && <ListItemButton sx={{borderRadius:"10px",minHeight:44,flexGrow:0}} onClick={onBookmarks}>
-        <ListItemIcon sx={{minWidth:36}}><BookmarksOutlined/></ListItemIcon>
-        <ListItemText primary={getLang()==="zh"?"书签库":"Bookmarks"} primaryTypographyProps={{fontSize:14}}/>
-      </ListItemButton>}
       <Divider sx={{ my: 1 }} />
       <Typography
         variant="overline"
@@ -196,6 +198,7 @@ export default function WorkspaceNavigation({
         </ListItemIcon>
         <ListItemText primary={strings.settings} primaryTypographyProps={{ fontSize: 14 }} />
       </ListItemButton>
+      <SponsorButton />
       {storageUser && route.kind !== "settings" && (
         <StorageSummary
           key={storageUser}

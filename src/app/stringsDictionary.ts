@@ -2,6 +2,8 @@
 export type DictionaryEntry = { zh: string; en: string };
 
 const entries: Record<string, DictionaryEntry> = {
+  aiOrganize: {zh:"AI 整理", en:"AI sort"},
+  aiFilesLimit: {zh:"请选择 1 至 50 个普通文件，不含文件夹和已发布站点。",en:"Select 1–50 files outside published sites. Exclude folders."},
   sessionOnly: { zh: "仅本次会话（12 小时内有效）", en: "Session only (up to 12 hours)" },
   rememberWarning: { zh: "长期登录将在此设备上保存密码。只在可信设备上使用。", en: "Persistent login stores the password on this device. Use only on trusted devices." },
   favoriteFile: { zh: "收藏", en: "Favorite" },
@@ -129,8 +131,8 @@ const entries: Record<string, DictionaryEntry> = {
   sitesTitle: { zh: "静态站点", en: "Static sites" },
   sitesHostMissing: { zh: "未配置 SITES_HOST，公开地址打不开", en: "SITES_HOST is not set — public URLs will not open" },
   sitesHostMissingHint: {
-    zh: "给这个 Pages 项目绑定自定义域，并设置 Pages 环境变量 SITES_HOST（只要主机名，不要 https://），然后重新部署。在此之前公开地址打不开。",
-    en: "Bind a custom domain to this Pages project AND set the Pages env SITES_HOST (hostname only, no https://), then redeploy. Until then public URLs will not open.",
+    zh: "给网盘所在的 Worker 或 Pages 项目绑定独立域名，设置环境变量 SITES_HOST（只要主机名，不要 https://），然后重新部署。在此之前公开地址打不开。",
+    en: "Bind a separate domain to this Worker or Pages project and set SITES_HOST (hostname only, no https://), then redeploy. Until then public URLs will not open.",
   },
   emptySites: { zh: "还没有站点", en: "No sites yet" },
   emptySitesHint: {
@@ -177,8 +179,8 @@ const entries: Record<string, DictionaryEntry> = {
   siteHostnameBadge: { zh: "自定义域", en: "Custom domain" },
   siteHostnameDialogTitle: { zh: "自定义域名 — {name}", en: "Custom domain — {name}" },
   siteHostnameHint: {
-    zh: "填写主机名（如 blog.example.com）。在 DNS 添加 CNAME 指向本 Pages 项目，并在 Cloudflare 给该项目绑定同一自定义域。站点会在该域名根路径提供（不是 /{slug}/）。不要填网盘域名或 SITES_HOST。",
-    en: "Enter a hostname (e.g. blog.example.com). Add a DNS CNAME to this Pages project and bind the same custom domain in Cloudflare. The site is served at the domain root (not /{slug}/). Do not use your drive hostname or SITES_HOST.",
+    zh: "填写主机名（如 blog.example.com）。在 Cloudflare 将该域名绑定到网盘所在的 Worker 或 Pages 项目，并按提示配置 DNS。站点会在该域名根路径提供（不是 /{slug}/）。不要填网盘域名或 SITES_HOST。",
+    en: "Enter a hostname (e.g. blog.example.com). Bind it to this Worker or Pages project in Cloudflare and follow the DNS instructions. The site is served at the domain root (not /{slug}/). Do not use your drive hostname or SITES_HOST.",
   },
   siteHostnameSaved: { zh: "自定义域名已更新", en: "Custom domain updated" },
   siteHostnameCleared: { zh: "已清除自定义域名", en: "Custom domain cleared" },
@@ -265,8 +267,8 @@ const entries: Record<string, DictionaryEntry> = {
   },
   imagesHostMissing: { zh: "未配置 SITES_HOST，公开地址打不开", en: "SITES_HOST is not set — public URLs will not open" },
   imagesHostMissingHint: {
-    zh: "给这个 Pages 项目绑定自定义域，并设置 Pages 环境变量 SITES_HOST（只要主机名，不要 https://），然后重新部署。在此之前图床公开地址打不开。",
-    en: "Bind a custom domain to this Pages project AND set the Pages env SITES_HOST (hostname only, no https://), then redeploy. Until then public image URLs will not open.",
+    zh: "给网盘所在的 Worker 或 Pages 项目绑定独立域名，设置环境变量 SITES_HOST（只要主机名，不要 https://），然后重新部署。在此之前图床公开地址打不开。",
+    en: "Bind a separate domain to this Worker or Pages project and set SITES_HOST (hostname only, no https://), then redeploy. Until then public image URLs will not open.",
   },
   emptyImages: { zh: "还没有图片", en: "No images yet" },
   emptyImagesHint: { zh: "把图片拖到这里、粘贴截图，或点击上传", en: "Drop an image, paste a screenshot, or click upload" },
@@ -522,6 +524,9 @@ const entries: Record<string, DictionaryEntry> = {
   newFolderOrNote: { zh: "新建文件夹或记事本", en: "New folder or note" },
   pastedImage: { zh: "粘贴图片", en: "Pasted image" },
   copyPath: { zh: "复制路径", en: "Copy path" },
+  clearRecent: { zh: "清空最近访问", en: "Clear recent items" },
+  pathActions: { zh: "路径操作", en: "Path actions" },
+  pathCount: { zh: "{n} 项", en: "{n} items" },
   recent: { zh: "最近", en: "Recent" },
   noRecent: { zh: "暂无最近打开", en: "Nothing opened recently" },
   densityStandard: { zh: "标准", en: "Standard" },
@@ -636,6 +641,7 @@ const entries: Record<string, DictionaryEntry> = {
   restoreFailedPartial: { zh: "部分项目恢复失败", en: "Some items failed to restore" },
   permanentDeletedToast: { zh: "已彻底删除所选项目", en: "Selected items deleted permanently" },
   trashClearedToast: { zh: "回收站已清空", en: "Trash emptied" },
+  trashMore: { zh: "加载更多", en: "Load more" },
   clearTrash: { zh: "清空回收站", en: "Empty trash" },
   clearTrashConfirm: { zh: "清空后所有内容将无法恢复，确定继续吗？", en: "Everything in the trash will be lost forever. Continue?" },
   permanentDeleteCountConfirm: { zh: "将彻底删除 {count} 项，此操作无法恢复。", en: "{count} item(s) will be deleted permanently. This cannot be undone." },

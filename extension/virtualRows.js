@@ -1,7 +1,7 @@
 "use strict";
 // Fixed-height window only for long lists. Retain real anchors, keyboard
 // order and drag targets; the selection model always contains library ids.
-var VirtualRows = (() => {
+function createVirtualRows({ $, rowNode, finish, canScroll }) {
   let items = null,
     first = -1,
     scheduled = false;
@@ -19,8 +19,8 @@ var VirtualRows = (() => {
   function draw(start) {
     const host = $("rows"),
       end = Math.min(items.length, start + count());
-    const focus = document.activeElement.closest(".row");
-    const focused = focus && host.contains(focus) ? focus.dataset.idx : null;
+    const focus = document.activeElement?.closest(".row");
+    const focused = focus instanceof HTMLElement && host.contains(focus) ? focus.dataset.idx : null;
     const nodes = document.createDocumentFragment();
     for (let i = start; i < end; i++) {
       const row = rowNode(items[i]);
@@ -34,7 +34,7 @@ var VirtualRows = (() => {
     host.style.paddingBlockStart = start * height() + "px";
     host.style.paddingBlockEnd = (items.length - end) * height() + "px";
     host.replaceChildren(nodes);
-    Studio.finishItems();
+    finish();
     if (focused !== null)
       host
         .querySelector('[data-idx="' + focused + '"] a')
@@ -55,15 +55,19 @@ var VirtualRows = (() => {
     draw(windowStart());
   }
   function schedule() {
-    if (!items || scheduled || dragMoveIds || appState.view !== "bookmarks")
+    if (!items || scheduled || !canScroll())
       return;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
-      if (!items || appState.view !== "bookmarks") return;
+      if (!items || !canScroll()) return;
       const next = windowStart();
       if (Math.abs(next - first) >= 8 || first < 0) draw(next);
     });
+  }
+  function reveal(index) {
+    if (items && (index < first || index >= first + $("rows").children.length))
+      draw(Math.max(0, index - 12));
   }
   function move(node, dir, home, end) {
     if (!items || !$("rows").contains(node)) return false;
@@ -73,17 +77,22 @@ var VirtualRows = (() => {
         ? items.length - 1
         : Number(node.dataset.idx) + dir;
     if (index < 0 || index >= items.length) return true;
-    if (index < first || index >= first + $("rows").children.length)
-      draw(Math.max(0, index - 12));
+    reveal(index);
     const link = $("rows").querySelector('[data-idx="' + index + '"] a');
     link?.focus({ preventScroll: true });
     link?.scrollIntoView({ block: "nearest" });
     return true;
   }
-  window.addEventListener("scroll", schedule, { passive: true });
-  window.addEventListener("resize", () => {
+  function resize() {
     first = -1;
     schedule();
-  });
-  return { render, move };
-})();
+  }
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", resize);
+  return { render, move, reveal, size: () => items?.length || 0, dispose() {
+    items = null;
+    window.removeEventListener("scroll", schedule);
+    window.removeEventListener("resize", resize);
+  }};
+}
+if (typeof module !== "undefined") module.exports = createVirtualRows;

@@ -46,11 +46,13 @@ function TrashView({
     { kind: "delete" | "empty" } | null
   >(null);
 
-  const load = async () => {
-    setLoading(true);
+  const [cursor, setCursor] = useState<string>();
+  const load = async (after?: string) => {
+    if (!after) setLoading(true);
     try {
-      setItems(await listTrash());
-      setSelected([]);
+      const page = await listTrash({ cursor: after, next: setCursor });
+      setItems(previous => after ? [...previous, ...page] : page);
+      if (!after) setSelected([]);
     } catch (error) {
       onNotify(errorMessage(error), "error");
     } finally {
@@ -175,9 +177,10 @@ function TrashView({
                 disabled={pending}
                 onClick={() => toggle(item.trashKey)}
                 sx={{
-                  mx: 1,
-                  mb: 0.5,
-                  borderRadius: 2,
+                  mx: { xs: 1.5, sm: 2 },
+                  mb: 1,
+                  py: 1.5,
+                  borderRadius: "14px",
                   border: "1px solid",
                   borderColor: selected.includes(item.trashKey)
                     ? "primary.main"
@@ -208,6 +211,9 @@ function TrashView({
               </ListItemButton>
             ))}
           </List>
+          {cursor && <Button disabled={pending} onClick={() => run(() => load(cursor))}>
+            {strings.trashMore}
+          </Button>}
           <Stack
             direction="row"
             spacing={1}

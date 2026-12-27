@@ -1,3 +1,4 @@
+import type { Handler } from "../../worker/http";
 import { storageContext } from "../_storage";
 import {
   isCollectionObject,
@@ -46,6 +47,7 @@ async function readShares(
       shares.push({
         ...(parsed.accent
           ? {
+              hideAttribution: parsed.hideAttribution,
               brand: parsed.brand,
               logo: parsed.logo,
               accent: parsed.accent,
@@ -73,7 +75,7 @@ async function readShares(
   return shares;
 }
 
-export const onRequestGet: PagesFunction<SharesEnv> = async (context) => {
+export const onRequestGet: Handler<SharesEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
   if (
@@ -91,7 +93,7 @@ export const onRequestGet: PagesFunction<SharesEnv> = async (context) => {
   });
 };
 
-export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
+export const onRequestPost: Handler<SharesEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
   if (
@@ -105,7 +107,7 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
     return textResponse("Unauthorized", 401);
   }
 
-  let body: { key?: string; expiresInHours?: number; extractCode?: string };
+  let body: { key?: string; expiresInHours?: number; extractCode?: string; limit?:number };
   try {
     body = await request.json();
   } catch {
@@ -121,6 +123,8 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
   if (!key) return new Response("Bad Request", { status: 400 });
   if (isInternalKey(key)) return new Response("Bad Request", { status: 400 });
 
+  const limit=body.limit??0;
+  if(!Number.isSafeInteger(limit)||limit<0||limit>1000000)return textResponse("Invalid limit",400);
   const object = await env.BUCKET.head(key);
   // 目录判定与其他端点一致：contentType 或 resourcetype 任一标记都算目录
   let isDir = isCollectionObject(object);
@@ -159,6 +163,7 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
       isDir,
       expiresAt,
       createdAt,
+      ...(limit ? {limit,track:true,views:"000000000000000",downloads:"000000000000000"} : {}),
       ...(extractCode ? { extractCode } : {}),
     }),
     { httpMetadata: { contentType: "application/json" } }
@@ -173,6 +178,7 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
       createdAt,
       url: `${new URL(request.url).origin}/share/${token}`,
       extractCode: extractCode || null,
+      ...(limit?{limit,track:true}:{}),
       hasExtractCode: Boolean(extractCode),
       isDir,
     }),
@@ -180,7 +186,7 @@ export const onRequestPost: PagesFunction<SharesEnv> = async (context) => {
   );
 };
 
-export const onRequestDelete: PagesFunction<SharesEnv> = async (context) => {
+export const onRequestDelete: Handler<SharesEnv> = async (context) => {
   context = storageContext(context);
   const { request, env } = context;
   if (
@@ -202,7 +208,7 @@ export const onRequestDelete: PagesFunction<SharesEnv> = async (context) => {
 
 // Update one record at a time. An etag conflict must never resurrect a revoked
 // share or overwrite a download reservation.
-export const onRequestPatch: PagesFunction<SharesEnv> = async (context) => {
+export const onRequestPatch: Handler<SharesEnv> = async (context) => {
   const { env, request } = storageContext(context);
   if (
     !(await isSessionOrKeyAuthorized(
@@ -236,6 +242,7 @@ export const onRequestPatch: PagesFunction<SharesEnv> = async (context) => {
       !/^#[a-f0-9]{6}$/i.test(patch.accent)
     )
       return textResponse("Invalid settings", 400);
+    if (typeof patch.hideAttribution === "boolean") data.hideAttribution = patch.hideAttribution;
     data.brand = String(patch.brand || "")
       .trim()
       .slice(0, 80);

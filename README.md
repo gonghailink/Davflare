@@ -1,10 +1,43 @@
 # Davflare
 
-**English** · [中文](README.zh-CN.md)　|　[Deploy](docs/deploy.md) · [How-to guides](docs/guides.md) · [Download the browser extension](https://github.com/fanchenggang/Davflare/releases/latest)
+**English** · [中文](README.zh-CN.md)　|　[Deploy](docs/deploy.md) · [Guides](https://davflare.com/guides/) · [Download the browser extension](https://github.com/fanchenggang/Davflare/releases/latest) · [❤️ Sponsor the author](https://davflare.com/sponsor/?lang=en)
 
-Davflare is a **self-hosted drive on Cloudflare Pages and R2**. Manage files and share folders in your browser, sync devices over WebDAV, and keep web pages in a searchable bookmark library. You can also connect an AI assistant to organize files and bookmarks.
+**Manage files, bookmarks and knowledge in your own cloud.** Search files and links together with `Ctrl / ⌘ + K`. Sync notes over WebDAV and publish a selection as a knowledge base or photo album. Run Davflare on Cloudflare Workers and R2 or use Docker with S3-compatible storage.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/fanchenggang/Davflare)
+
+[**Website**](https://davflare.com/) · [**Try the demo**](https://davflare.com/demo/) · [**Pages wizard**](docs/self-host.md#cloudflare-pages) · [**Docker**](docs/self-host.md#docker) · [**Obsidian & AI**](docs/workflows.md) · [**Adapters**](adapters/README.md)
+
+Try it without an account · [Find R2 resources](https://davflare.com/demo/?view=files) · [Review a bookmark merge](https://davflare.com/demo/?view=bookmarks) · [View a shared album](https://davflare.com/demo/?view=share)
+
+![Workspace with recent files, pinned folders, bookmarks and published sites](docs/screenshots/workspace-en.png)
+
+Choose Workspace, Files or Bookmarks as your start page on this device. Direct folder links still open the requested folder.
+
+If Davflare helps you find files or organize your library, give it a **Star** on GitHub. [Sponsors](https://davflare.com/sponsor/?lang=en) can use a commemorative badge and Dusk colors, opt into the wall and vote by email. All features stay free.
+
+**Collections** bring photos, notes and bookmarks together on your own Davflare instance. Preview a selection and publish an independent snapshot or opt in to live updates. [Try the demo](https://davflare.com/demo/?view=collection) · [Setup and behavior](docs/collections.md)
+
+**Corporate sponsorship** is available [through the maintainer](https://davflare.com/sponsor/?lang=en). With mutual approval, names and links appear on the official sponsor wall and in this README. Personal drives and shared pages stay ad-free.
+
+<details><summary>Watch a file workflow</summary>
+
+![Davflare sandbox, from upload and sharing to restoring a file](docs/screenshots/demo.gif)
+
+</details>
+
+| Start with | Account needed | Storage |
+| --- | --- | --- |
+| Interactive demo | None | Temporary browser memory |
+| Independent WebDAV | Your WebDAV account | Your server |
+| Cloudflare Workers / Pages | Cloudflare with R2 enabled | R2 |
+| Docker | S3 provider with a dedicated bucket | S3-compatible storage |
+
+<details><summary>Drive screenshot</summary>
 
 ![Davflare drive showing folders, file thumbnails and drive-wide search](docs/screenshots/drive-home.png)
+
+</details>
 
 ## Drive
 
@@ -17,6 +50,8 @@ Davflare is a **self-hosted drive on Cloudflare Pages and R2**. Manage files and
 ## Bookmark library and browser extension
 
 Press `Alt+Shift+S` to save the current page or `Alt+Shift+F` to search bookmarks. Save links from the context menu, clip selected text or mark pages for later reading. Open the same library from your drive on desktop or mobile.
+
+The drive and extension share four views, search, folders, tags, bulk actions, duplicate cleanup, trash and file import/export. Connect the extension to the same drive, account and bookmark directory (default `bookmarks`). Refresh the other client to see your changes. View preferences stay in the current browser. Reading and writing browser favorites, managing tabs and capturing new snapshots require extension permissions. You can view and download existing snapshots in the drive.
 
 <p>
   <img src="docs/screenshots/bookmark-library.png" width="72%" alt="Bookmark library with folders, tags and saved pages">
@@ -32,7 +67,7 @@ Press `Alt+Shift+S` to save the current page or `Alt+Shift+F` to search bookmark
 
 1. Download and extract `davflare-extension.zip` from [GitHub Releases](https://github.com/fanchenggang/Davflare/releases/latest). Choose `davflare-bookmark-newtab.zip` instead if you want new tabs to open your bookmark library.
 2. Open `chrome://extensions` in Chrome, enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`.
-3. Enter your Davflare instance URL and WebDAV credentials. Choose the same bookmark folder in the web app and the extension. Both default to `bookmarks`.
+3. Enter your Davflare instance URL or a standalone WebDAV root and your WebDAV credentials. Choose the same bookmark folder in the web app and the extension. Both default to `bookmarks`. Starting with 2.3.0, you can also select Local trial to keep bookmarks in this browser without a server.
 
 The [extension guide](extension/README.md) also covers offline saves, library health checks and tab groups.
 
@@ -64,11 +99,11 @@ The extension’s AI features are opt-in. Semantic search and folder suggestions
 
 ## Quick start
 
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/create), choose **Pages → Connect to Git** and select this repository or your fork.
-2. Set the framework preset to **None**, the build command to `npm run build` and the output directory to `build`.
-3. Bind an R2 bucket as `BUCKET`, set `WEBDAV_USERNAME` and `WEBDAV_PASSWORD`, then redeploy. Keep WebDAV enabled for the web bookmark library and extension.
+1. Enable R2, click **Deploy to Cloudflare** above and connect GitHub.
+2. Confirm the private R2 bucket bound as `BUCKET`. Set `WEBDAV_USERNAME` and a strong, unique `WEBDAV_PASSWORD`.
+3. Sign in and visit `https://<your-host>/#/setup` to check the deployment. Keep WebDAV enabled for Davflare bookmark sync.
 
-For a command-line deployment, run `npx wrangler pages deploy build` after building. [Deployment guide](docs/deploy.md) · [Storage limits](docs/storage-limits.md)
+Workers is the default. Existing Pages deployments can stay on Pages or migrate with the same bucket. [CLI, Pages and migration guide](docs/deploy.md) · [Storage limits](docs/storage-limits.md)
 
 ## CLI and API
 
@@ -82,6 +117,8 @@ davflare bm search "deployment" --tag "production"
 ```
 
 [File API](docs/API.md) · [Bookmarks API](docs/API.md#bookmarks) · [Testing](TESTING.md)
+
+[Contribute and explore the roadmap](CONTRIBUTING.md) · [Upgrade](docs/self-host.md#upgrade) · [☆ Star Davflare](https://github.com/fanchenggang/Davflare)
 
 ## Credits and license
 

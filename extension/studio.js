@@ -107,9 +107,7 @@ var Studio = (() => {
       pinned,
       now: Date.now(),
     };
-    const result = items.filter((i) =>
-      LibraryTools.matches(i, opts, PINYIN, BookmarksView),
-    );
+    const result = items.filter(LibraryTools.createMatcher(opts, PINYIN, BookmarksView));
     const metric =
       group === "visited" ? "time" : group === "frequent" ? "count" : "";
     if (metric)
@@ -158,7 +156,7 @@ var Studio = (() => {
       items.length;
     $("resultCount").textContent = String(items.length);
     $("laterCount").textContent = String(
-      liveBookmarks().filter((item) => item.reading === "later").length,
+      LibraryActions.summary(state.model, Bookmarks, BookmarksView).later,
     );
     $("navLater").classList.toggle(
       "active",
@@ -398,41 +396,11 @@ var Studio = (() => {
       renderNav();
     };
   }
-  async function commit(next, message, { clear = true } = {}) {
-    const prev = state.model;
-    state.model = next;
-    // A partial write already changed HTML. Keep that model for metadata
-    // retry. A conflict refresh may instead have installed a newer model.
-    let partialWrite = false;
-    let saved = false;
-    try {
-      saved = await persist(() => {
-        partialWrite = true;
-      });
-    } catch {
-      showBanner(t.errNetwork);
-    }
-    if (!saved && !partialWrite) {
-      if (state.model === next) state.model = prev;
-      return "failed";
-    }
-    if (clear) clearSelection();
-    if (clear || partialWrite) renderAll();
-    if (partialWrite) return "partial";
-    if (!message) return "saved";
-    showUndoToast({
-      message,
-      restore() {
-        if (state.model !== next)
-          return tr(
-            "数据已变化，未覆盖后续修改",
-            "Library changed. Undo skipped.",
-          );
-        state.model = prev;
-        return t.undo;
-      },
-    });
-    return "saved";
+  function commit(next, message, options) {
+    return LibraryActions.commit(
+      { state, persist, showBanner, clearSelection, renderAll, showUndoToast, tr, t },
+      next, message, options,
+    );
   }
   function mergeButton(host, g) {
     host.append(
@@ -444,10 +412,22 @@ var Studio = (() => {
         } catch (err) {
           return showBanner(err instanceof RangeError ? t.mergeOverflow : t.errConflict);
         }
-        await commit(
-          merged,
-          tr("已合并，副本移至回收站", "Merged and moved copies to trash"),
-        );
+        const before = state.model;
+        const after = merged.bookmarks.find(item => item.id === keep);
+        const preview = [
+          tr("保留书签 · ", "Keep · ") + (after.title || after.url),
+          tr("合并后的标签 · ", "Merged tags · ") + (after.tags.join(", ") || "—"),
+          tr("合并后的备注", "Merged note") + "\n" + (after.note || "—"),
+          tr("其余副本将移至回收站，关联的实时分享将隐藏这些副本。", "Other copies move to trash and disappear from live shares."),
+        ].join("\n\n");
+        confirmThen(preview, async () => {
+          if (state.model !== before || state.readOnly || state.pending) return showBanner(t.errConflict);
+          await commit(merged,tr("已合并，副本移至回收站", "Merged and moved copies to trash"));
+        });
+        $("confirmOk").textContent = tr("确认合并", "Merge");
+        $("confirmDialog").addEventListener("close", () => {
+          $("confirmOk").textContent = t.deleteLabel;
+        }, { once:true });
       }),
     );
   }
@@ -472,6 +452,10 @@ var Studio = (() => {
         !confirm(tr("打开标签页数量", "Open tabs") + " · " + urls.length + "?")
       )
         return;
+      if (globalThis.driveLibrary) {
+        for (const url of urls) window.open(url, "_blank", "noopener,noreferrer");
+        return;
+      }
       const tabs = [];
       for (const url of urls)
         tabs.push((await chrome.tabs.create({ url, active: false })).id);
@@ -557,6 +541,11 @@ var Studio = (() => {
       $("reading").add(
         new Option(key ? tr(...groups[key]) : tr("未设置", "None"), key),
       );
+    $("addReading").replaceChildren(...Array.from($("reading").options, option => option.cloneNode(true)));
+    $("addReadingLabel").textContent = $("readingLabel").textContent;
+    $("addFolderLabel").textContent = $("detailFolderLabel").textContent;
+    $("addTagsLabel").textContent = t.tagInputLabel;
+    $("addNoteLabel").textContent = t.noteInputLabel;
     $("viewGallery").onclick = () => setView("gallery");
     $("viewTiles").onclick = () => setView("tiles");
     for (const [id, key, title] of [
@@ -598,7 +587,7 @@ var Studio = (() => {
       ["domain", tr("按域名", "Domain")],
     ].forEach(([k, label]) => $("navOrder").add(new Option(label, k)));
     const sync = () =>
-      chrome.runtime.sendMessage({ type: "flush-bookmarks" }).catch(() => {});
+      !globalThis.driveLibrary && chrome.runtime.sendMessage({ type: "flush-bookmarks" }).catch(() => {});
     window.addEventListener("online", sync);
     if (navigator.onLine) sync();
     loadConfig().then((cfg) => {

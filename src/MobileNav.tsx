@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { Box, Menu, MenuItem, Paper, Typography } from "@mui/material";
 import { CircularProgress } from "@mui/material";
 import {
+  LayersOutlined, BookmarksOutlined,
+  HomeOutlined,
   Add as AddIcon,
   CloudUpload as CloudUploadIcon,
   CreateNewFolder as CreateNewFolderIcon,
@@ -11,7 +13,7 @@ import {
 } from "@mui/icons-material";
 
 import { useTransferQueue } from "./app/transferQueue";
-import { strings } from "./app/strings";
+import { getLang, strings } from "./app/strings";
 import { MOTION, Z_INDEX } from "./app/theme";
 
 function NavButton({
@@ -80,6 +82,9 @@ function NavButton({
 
 function MobileNav({
   visible,
+  homeActive,
+  onBookmarks,onCollections,collectionsActive,
+  onHome,
   filesActive = false,
   onGoFiles,
   onUploadFile,
@@ -89,6 +94,9 @@ function MobileNav({
   onOpenPasteShare,
 }: {
   visible: boolean;
+  onBookmarks?:()=>void; onCollections?:()=>void; collectionsActive?:boolean;
+  homeActive?: boolean;
+  onHome?: () => void;
   filesActive?: boolean;
   onGoFiles: () => void;
   onUploadFile: () => void;
@@ -105,12 +113,11 @@ function MobileNav({
 
   const uploads = transferQueue.filter((task) => task.type === "upload");
   const activeUploads = uploads.filter((task) =>
-    ["pending", "in-progress", "paused"].includes(task.status)
+    ["pending", "in-progress", "paused"].includes(task.status),
   ).length;
   const total = uploads.reduce((sum, task) => sum + task.total, 0);
   const loaded = uploads.reduce((sum, task) => sum + task.loaded, 0);
-  const overallPercent =
-    activeUploads > 0 && total > 0 ? Math.round((loaded / total) * 100) : 0;
+  const overallPercent = activeUploads > 0 && total > 0 ? Math.round((loaded / total) * 100) : 0;
 
   // 有任务进行中时，上传 tab 图标换成分进度环
   const uploadIcon =
@@ -149,6 +156,14 @@ function MobileNav({
         }}
       >
         <Box sx={{ display: "flex", alignItems: "stretch" }}>
+          {onHome && (
+            <NavButton
+              icon={<HomeOutlined />}
+              label={getLang() === "zh" ? "工作台" : "Workspace"}
+              active={homeActive}
+              onClick={onHome}
+            />
+          )}
           <NavButton
             icon={<FolderIcon />}
             label={strings.files}
@@ -159,14 +174,16 @@ function MobileNav({
             icon={<CloudUploadIcon />}
             label={strings.upload}
             primary
-            badge={uploadIcon}
+            badge={onBookmarks&&!activeUploads?<AddIcon/>:uploadIcon}
             onClick={(event) => setUploadAnchor(event.currentTarget)}
           />
-          <NavButton
+          {onBookmarks && <NavButton icon={<BookmarksOutlined/>} label={getLang()==="zh"?"书签":"Bookmarks"} onClick={onBookmarks}/>}
+          {onCollections && <NavButton icon={<LayersOutlined/>} active={collectionsActive} label={getLang()==="zh"?"集合":"Collections"} onClick={onCollections}/>}
+          {!onBookmarks&&<NavButton
             icon={<AddIcon />}
             label={strings.create}
             onClick={(event) => setCreateAnchor(event.currentTarget)}
-          />
+          />}
         </Box>
       </Paper>
       <Menu
@@ -192,6 +209,7 @@ function MobileNav({
         >
           {strings.uploadFolder}
         </MenuItem>
+        {onBookmarks&&<MenuItem onClick={()=>{setCreateAnchor(uploadAnchor);setUploadAnchor(null)}}>{strings.create}…</MenuItem>}
       </Menu>
       <Menu
         anchorEl={createAnchor}

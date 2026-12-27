@@ -22,12 +22,12 @@ var CaptureWorker = (() => {
     const put = await client.putBookmarks({
       html: Bookmarks.serializeHtml(next),
       json: Bookmarks.modelToJsonText(next),
-      etag: res.etag,
+      etag: res.etag, pair: res.pair,
     });
     if (!put.ok) return put;
     if (!put.jsonSaved) return { ok: false, kind: "partial" };
     if (LibraryTools.scope(await loadConfig()) === msg.scope)
-      await writeBookmarksCache(next, put.etag);
+      await writeBookmarksCache(next, put.etag, put.pair, cfg);
     return { ok: true, status: "updated" };
   }
   const prefix = "davflare.pending.";
@@ -40,7 +40,7 @@ var CaptureWorker = (() => {
   async function replay() {
     const cfg = await loadConfig(),
       scope = LibraryTools.scope(cfg);
-    if (!cfg.instanceUrl) return;
+    if (!cfg.instanceUrl || cfg.instanceUrl === DavflareLocal.url) return;
     const keys = (await LibraryTools.localKeys()).filter((k) =>
       k.startsWith(prefix),
     );
@@ -55,9 +55,9 @@ var CaptureWorker = (() => {
           client: DavflareDav.createDavClient(cfg),
           Bookmarks,
           readCache: async () => null,
-          writeCache: async (model, etag) => {
+          writeCache: async (model, etag, pair) => {
             if (LibraryTools.scope(await loadConfig()) === scope)
-              await writeBookmarksCache(model, etag);
+              await writeBookmarksCache(model, etag, pair, cfg);
           },
           parseRemote: parseRemoteLibrary,
         },
@@ -125,7 +125,7 @@ var CaptureWorker = (() => {
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (
-      (area === "local" && (changes.bookmarksCache || changes.davUsername)) ||
+      (area === "local" && (changes.localTrial || changes.trialRevision || changes.bookmarksCache || changes.driveAccount || changes.webdavAccount)) ||
       (area === "sync" && (changes.instanceUrl || changes.bookmarkPath))
     ) {
       keys = null;

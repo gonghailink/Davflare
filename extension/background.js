@@ -1,11 +1,12 @@
 "use strict";
 
+importScripts("collectionClient.js");
 importScripts("url.js", "bookmarks.js", "dav.js", "quickSave.js", "edgePerms.js");
 
 var MENU_SAVE = "davflare-save-page";
 var MENU_SAVE_LINK = "davflare-save-link";
 var MENU_MODE = "davflare-toggle-mode";
-importScripts("libraryTools.js", "clips.js");
+importScripts("credentials.js", "libraryTools.js", "clips.js", "localLibrary.js");
 var CACHE_KEY = "bookmarksCache";
 
 /* Edge panel (round 4): one dynamic content-script registration whose
@@ -25,7 +26,7 @@ var MESSAGES = {
     saveExists: "This page is already in your library.",
     saveRestored: "Restored from the trash.",
     skipPage: "Only http(s) pages can be saved.",
-    needConfig: "Configure your instance URL and WebDAV credentials in settings first.",
+    needConfig: "Open Settings to connect Davflare or WebDAV, or try local storage.",
     modeTitle: "Default home view switched",
     modeDrive: "The home page will open your drive.",
     modeBookmarks: "The home page will open your bookmark library.",
@@ -41,7 +42,7 @@ var MESSAGES = {
     saveExists: "该页面已在书签库中。",
     saveRestored: "已从回收站恢复。",
     skipPage: "只能收藏 http(s) 页面。",
-    needConfig: "请先在设置里配置实例地址与 WebDAV 凭据。",
+    needConfig: "请在设置中连接 Davflare 或 WebDAV，或选择本地体验。",
     modeTitle: "主页默认视图已切换",
     modeDrive: "插件主页将打开网盘。",
     modeBookmarks: "插件主页将打开书签库。",
@@ -151,35 +152,29 @@ function okFeedback(message) {
   notify(t().appTitle, message);
 }
 
-async function loadConfig() {
-  var sync = await chrome.storage.sync.get(["instanceUrl", "bookmarkPath"]);
-  var local = await chrome.storage.local.get(["davUsername", "davPassword"]);
-  var merged = mergeSettings(sync);
-  return {
-    instanceUrl: merged.instanceUrl,
-    basePath: merged.bookmarkPath,
-    username: typeof local.davUsername === "string" ? local.davUsername : "",
-    password: typeof local.davPassword === "string" ? local.davPassword : "",
-  };
-}
+async function loadConfig() { return readLibraryConfig(); }
 
-async function readBookmarksCache() {
+async function readBookmarksCache(cfg) {
+  cfg = cfg || await loadConfig();
+  if (cfg.instanceUrl === DavflareLocal.url) return DavflareLocal.readCache();
   var stored = await chrome.storage.local.get([CACHE_KEY]);
   var cache = stored && stored[CACHE_KEY];
-  if (!cache || !cache.model || cache.scope!==LibraryTools.scope(await loadConfig())) return null;
+  if (!cache || !cache.model || cache.scope!==LibraryTools.scope(cfg)) return null;
   return cache;
 }
 
-async function writeBookmarksCache(model, etag) {
+async function writeBookmarksCache(model, etag, pair, cfg) {
+  cfg = cfg || await loadConfig();
+  if (cfg.instanceUrl === DavflareLocal.url) return;
   // Best-effort like the popup (#73): large libraries can exceed storage
   // quota; never throw into savePage and abort the WebDAV write.
   try {
     var normalized = Bookmarks.normalizeModel(model);
     var payload = {};
     payload[CACHE_KEY] = {
-      scope: LibraryTools.scope(await loadConfig()),
+      scope: LibraryTools.scope(cfg),
       model: normalized,
-      etag: etag || null,
+      etag: etag || null, pair,
       syncedAt: Date.now(),
       bytes:
         Bookmarks.serializeHtml(normalized).length +
@@ -196,7 +191,11 @@ function parseRemoteLibrary(res) {
 }
 
 async function toggleDefaultMode() {
-  var stored = await chrome.storage.sync.get(["toolbarMode"]);
+  var stored = await librarySettings();
+  if (stored.instanceUrl === DavflareLocal.url || stored.instanceUrl.startsWith("webdav+")) {
+    notify(t().modeTitle, t().modeBookmarks);
+    return;
+  }
   var next = mergeSettings(stored).toolbarMode === "bookmarks" ? "drive" : "bookmarks";
   await chrome.storage.sync.set({ toolbarMode: next });
   var copy = t();
@@ -231,8 +230,8 @@ async function performSave(title, url, extra) {
     {
       client: DavflareDav.createDavClient(cfg),
       Bookmarks: Bookmarks,
-      readCache: readBookmarksCache,
-      writeCache:async(model,etag)=>{if(LibraryTools.scope(cfg)===LibraryTools.scope(await loadConfig()))await writeBookmarksCache(model,etag)},
+      readCache: () => readBookmarksCache(cfg),
+      writeCache:async(model,etag,pair)=>{if(LibraryTools.scope(cfg)===LibraryTools.scope(await loadConfig()))await writeBookmarksCache(model,etag,pair,cfg)},
       parseRemote: parseRemoteLibrary,
     },
     page
@@ -247,6 +246,7 @@ async function performSave(title, url, extra) {
 /** Human-readable one-liner for a performSave result (both feedback paths). */
 function describeResult(result) {
   var copy = t();
+  if (result.kind === "localStorage") return localStorageError(navigator.language);
   if (result.ok) {
     if(result.status==="updated")return navigator.language.startsWith("zh")?"已更新书签":"Bookmark updated";
     if(result.status==="queued")return navigator.language.startsWith("zh")?"已保存到本机，待联网同步":"Queued for sync";
@@ -495,9 +495,15 @@ chrome.contextMenus.onClicked.addListener(function (info, tab) {
   }
 });
 
+// Startup and installation can overlap. Two removeAll callbacks would
+// otherwise both register the same menu IDs after the second removal.
+var rebuildingMenus = false;
 function ensureContextMenus() {
+  if (rebuildingMenus) return;
+  rebuildingMenus = true;
   var zh = pickLang() === "zh";
   chrome.contextMenus.removeAll(function () {
+    rebuildingMenus = false;
     void chrome.runtime.lastError;
     chrome.contextMenus.create(
       {
@@ -540,7 +546,10 @@ function ensureContextMenus() {
   });
 }
 
-chrome.runtime.onInstalled.addListener(function () {
+chrome.runtime.onInstalled.addListener(function (details) {
+  if (details?.reason === "install" && chrome.runtime.getManifest().chrome_url_overrides?.newtab === "bookmarks.html") {
+    chrome.tabs.create({ url: chrome.runtime.getURL("bookmarks.html?view=settings") });
+  }
   ensureContextMenus();
   ensureEdgeRegistration();
 });
@@ -904,14 +913,31 @@ async function edgePanelMeta(pageUrl) {
 // sendResponse channel open for the async work (MV3 requirement).
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (!msg || typeof msg.type !== "string") return;
+  if (msg.type === "davflare-edge-search" && sender?.tab && typeof msg.query==="string") {
+    const url = new URL(chrome.runtime.getURL("bookmarks.html"));
+    url.searchParams.set("q",msg.query.trim().slice(0,256));
+    chrome.tabs.create({url:url.href,active:true}).then(()=>sendResponse({ok:true}),()=>sendResponse({ok:false}));
+    return true;
+  }
   if (msg.type === "davflare-edge-save") {
-    (msg.before ? CaptureWorker.edit(msg) : performSave(String(msg.title || ""), String(msg.url || ""), {
+    (msg.retryCollection ? Promise.resolve({ok:true,status:"saved"}) : msg.before ? CaptureWorker.edit(msg) : performSave(String(msg.title || ""), String(msg.url || ""), {
       folder: typeof msg.folder === "string" ? msg.folder : "",
       tags: Array.isArray(msg.tags) ? msg.tags : [],
       reading:msg.reading,
       note: typeof msg.note === "string" ? msg.note : "",
     }))
-      .then(function (result) {
+      .then(async function (result) {
+        if(result.ok && msg.collectionId && result.status!=="queued"){
+          try{
+            const cfg=await loadConfig();
+            if(!sender?.tab||msg.scope!==LibraryTools.scope(cfg))throw Error("scope");
+            const entry=(await readBookmarksCache(cfg))?.model?.bookmarks.find(b=>!b.deleted&&Bookmarks.urlKey(b.url)===Bookmarks.urlKey(msg.url));
+            await DavflareCollections.attach(cfg,msg.collectionId,entry?.id);
+            return sendResponse({ok:true,status:"saved",message:pickLang()==="zh"?"已加入集合":"Saved to collection"});
+          }catch{
+            return sendResponse({ok:false,retryCollection:true,message:pickLang()==="zh"?"书签已保存，请重试加入集合":"Bookmark saved. Retry adding to collection."});
+          }
+        }
         // The panel renders `message`; badge/notification stay silent so the
         // in-page panel is the single feedback surface.
         sendResponse({
@@ -928,6 +954,13 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
           message: errorText("unexpected", err && err.message ? err.message : ""),
         });
       });
+    return true;
+  }
+  if(msg.type==="davflare-edge-collections"&&sender?.tab){
+    loadConfig().then(async cfg=>{
+      if(msg.scope!==LibraryTools.scope(cfg)||!DavflareCollections.supported(cfg))return [];
+      return (await DavflareCollections.list(cfg)).slice(0,12).map(({id,title})=>({id,title}));
+    }).then(sendResponse,()=>sendResponse([]));
     return true;
   }
   if (msg.type === "davflare-edge-meta") {

@@ -1,3 +1,4 @@
+import type { Handler } from "../../worker/http";
 import { isInlineSafeMedia } from "../_contentType";
 import { externalToken, getGrant } from "../_mounts/links";
 import { provider, boundedText, content } from "../_mounts/provider";
@@ -150,7 +151,14 @@ button.copy:hover { background: rgba(243, 128, 32, .1); }
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   font-size: .88rem; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
 .hint { font-size: .82rem; color: rgba(26, 23, 20, .58); margin: 10px 0 0; }
-button:hover, .btn:hover { background: #d96e12; }
+button:hover, .btn:hover { background: #a94408; }
+body {padding:clamp(12px,4vw,56px);background:linear-gradient(145deg,#fff1e3,#f6f7fa 50%,#edf3fc)}
+.card {width:min(100%,660px);border:1px solid #8882;border-radius:22px;box-shadow:0 18px 64px #30211612}
+.card h1{letter-spacing:-.025em;overflow-wrap:anywhere}
+.preview{border-radius:14px}
+button,.btn {background:#b84c09}
+:focus-visible {outline:3px solid currentColor;outline-offset:3px}
+@media(max-width:500px){.card{padding:22px 16px}.card h1{font-size:20px}.preview img{height:auto}}
 @media (prefers-color-scheme: dark) {
   body { background: #171310; color: #f1ece5; }
   .card { background: #211c17; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
@@ -352,6 +360,7 @@ function renderLandingPage(options: LandingPage) {
     ${previewMarkup}
     ${options.directory || ""}
     ${actions}
+    ${options.theme && !options.theme.hideAttribution ? '<footer style="margin-top:24px;font-size:13px"><a style="color:inherit" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="https://github.com/fanchenggang/Davflare">' + (options.lang === "zh" ? "用 Davflare 搭建自己的网盘 ↗" : "Host your own drive with Davflare ↗") + '</a></footer>' : ""}
   </main>
 </body>
 </html>`;
@@ -386,6 +395,7 @@ function extractForm(error: string | undefined, action: string, lang: Lang) {
 }
 
 type ShareMeta = {
+  hideAttribution?: boolean;
   brand?: string;
   logo?: string;
   accent?: string;
@@ -584,7 +594,7 @@ async function externalShare(request: Request, env: ShareEnv, token: string): Pr
   }
 }
 
-export const onRequestPost: PagesFunction<ShareEnv> = async (context) => {
+export const onRequestPost: Handler<ShareEnv> = async (context) => {
   const { request, env, params } = context;
   const token = tokenFromParams(params);
   if (token && externalToken.test(token)) return externalShare(request, env, token);
@@ -626,7 +636,7 @@ export const onRequestPost: PagesFunction<ShareEnv> = async (context) => {
   return new Response(null, { status: 303, headers });
 };
 
-export const onRequestGet: PagesFunction<ShareEnv> = async (context) => {
+export const onRequestGet: Handler<ShareEnv> = async (context) => {
   const { request, env, params } = context;
   const token = tokenFromParams(params);
   if (token && externalToken.test(token)) return externalShare(request, env, token);
@@ -785,7 +795,7 @@ export const onRequestGet: PagesFunction<ShareEnv> = async (context) => {
   return new Response(object.body, { status, headers });
 };
 
-export const onRequestHead: PagesFunction<ShareEnv> = async (context) => {
+export const onRequestHead: Handler<ShareEnv> = async (context) => {
   const { request, env, params } = context;
   const token = tokenFromParams(params);
   if (token && externalToken.test(token)) return externalShare(request, env, token);

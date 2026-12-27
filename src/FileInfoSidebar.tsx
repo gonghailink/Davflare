@@ -1,3 +1,5 @@
+import { getApiBase } from "./app/auth";
+import { Membership } from "./CollectionControls";
 import React, { useRef } from "react";
 import {
   Box,
@@ -131,7 +133,7 @@ function FileInfoSidebar({
 
   // 与 transfer.ts 的 `${WEBDAV_ENDPOINT}${encodeKey(key)}` 同一拼法；
   // 根地址与 WebDavPanel 展示的一致（`${origin}/webdav`）
-  const webdavLink = `${window.location.origin}/webdav/${encodeKey(shown.key)}`;
+  const webdavLink = `${getApiBase()}/webdav/${encodeKey(shown.key)}`;
 
   const actions: Array<{
     key: string;
@@ -278,6 +280,7 @@ function FileInfoSidebar({
         ))}
       </Box>
 
+      {!shown.isDir && open && <Membership key={"member:"+shown.key} path={shown.key}/>}
       <FileOrganization key={shown.key} file={shown} onRestore={onRestore} />
       <Divider />
 

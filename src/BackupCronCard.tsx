@@ -1,3 +1,4 @@
+import { getApiBase } from "./app/auth";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import BackupIcon from "@mui/icons-material/Backup";
@@ -9,14 +10,14 @@ import {
   buildConfigFileCrontab,
 } from "./app/backupCron";
 import { NotifyFn } from "./app/notify";
-import { strings, translate } from "./app/strings";
+import { getLang, strings, translate } from "./app/strings";
 
 /**
  * Settings card: one-click crontab lines for `davflare sync push|pull`.
  * Credentials stay in ~/.config/davflare or env files — never in the copied text.
  */
 function BackupCronCard({
-  origin = typeof window !== "undefined" ? window.location.origin : "",
+  origin = typeof window !== "undefined" ? getApiBase() : "",
   onNotify,
 }: {
   origin?: string;
@@ -60,6 +61,11 @@ function BackupCronCard({
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
         {strings.backupCronHint}
+        <Box component="span" sx={{ display: "block", mt: 1, color: "text.primary" }}>
+          {getLang() === "zh"
+            ? "复制命令后，请在自己的设备上配置定时任务并验证一次恢复。回收站和版本历史不能替代独立备份。"
+            : "Schedule the copied command on your device and test a restore. Trash and version history do not replace an independent backup."}
+        </Box>
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
         {translate("backupCronEnvHint", {

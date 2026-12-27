@@ -8,6 +8,8 @@
     <link rel="stylesheet" href="bookmarks.css" />
     <script src="theme.js"></script>
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="sponsorUi.css" />
+    <script type="module" src="sponsorUi.js"></script>
   </head>
   <body>
     <button id="navigationToggle" class="navigationToggle ghost" type="button" aria-expanded="false" aria-controls="librarySidebar">☰</button>
@@ -51,6 +53,10 @@
             <span id="navTrashText">Trash</span>
             <span class="count" id="navTrashCount">0</span>
           </button>
+          <div id="collectionNav" hidden>
+            <button id="collectionRefresh" type="button" class="navItem"></button>
+            <select id="collectionFilter" hidden></select>
+          </div>
           <p class="navTitle" id="favoritesTitle">Favorites</p>
           <div id="favoritesNav" class="favoritesNav"></div>
           <p class="navTitle navTitleRow">
@@ -64,7 +70,7 @@
 
         <footer class="sideFoot">
           <div class="syncRow">
-            <span class="syncLabel" id="syncLabel">WebDAV</span>
+            <span class="syncLabel" id="syncLabel">Davflare</span>
             <span class="syncInfo" id="syncInfo" role="status">…</span>
           </div>
           <button id="addBtn" class="primary addMain" type="button">Add</button>
@@ -81,6 +87,7 @@
             <button id="driveBtn" class="quiet" type="button">Drive</button>
             <button id="settingsBtn" class="quiet" type="button">Settings</button>
           </div>
+          <button type="button" data-sponsor>❤️ Sponsor</button>
         </footer>
       </aside>
 
@@ -127,6 +134,7 @@
           <div id="batchBar" class="batchBar hidden">
             <span id="batchCount" class="batchCount"></span>
             <button id="copyLinks" class="ghost" type="button"></button><button id="openLinks" class="ghost" type="button"></button><button id="groupLinks" class="ghost" type="button"></button>
+            <button type="button" class="ghost" id="batchCollection" hidden></button>
             <button id="batchMove" class="ghost" type="button">Move</button>
             <button id="batchTags" class="ghost" type="button">Tags</button>
             <button id="batchPin" class="ghost" type="button">Pin</button>
@@ -212,69 +220,87 @@
           <section class="settingsCard appearanceCard"><label id="appearanceLabel" for="themePreference">Appearance</label><select id="themePreference"></select></section>
           <section class="settingsCard">
             <form id="settingsForm" novalidate>
-              <label for="instanceUrl" id="urlLabel">Instance URL</label>
-              <input
-                id="instanceUrl"
-                type="url"
-                inputmode="url"
-                autocomplete="url"
-                spellcheck="false"
-                placeholder="https://your-domain.com"
-              />
-              <p class="hint" id="urlHint">
-                Paste the Pages or custom-domain URL of your own Davflare instance.
+              <p class="hint"><span id="dataNotice"></span>
+                <a id="privacyPolicy" href="https://github.com/fanchenggang/Davflare/blob/extension-privacy/docs/extension-privacy.md" target="_blank" rel="noreferrer">Privacy policy</a>
               </p>
-
-              <label for="bookmarkPath" id="pathLabel">Bookmark directory</label>
-              <input
-                id="bookmarkPath"
-                type="text"
-                spellcheck="false"
-                autocapitalize="off"
-                placeholder="bookmarks"
-              />
-              <p class="hint" id="pathHint">
-                Relative to /webdav/. Default is "bookmarks".
-              </p>
-
-              <fieldset class="settingsSection">
-                <legend id="modeLabel">Default toolbar view</legend>
-                <label class="radio" for="modeDrive">
-                  <input type="radio" id="modeDrive" name="toolbarMode" value="drive" />
-                  <span id="modeDriveText">Drive</span>
-                </label>
-                <label class="radio" for="modeBookmarks">
-                  <input type="radio" id="modeBookmarks" name="toolbarMode" value="bookmarks" />
-                  <span id="modeBookmarksText">Bookmark library</span>
-                </label>
-                <p class="hint" id="modeHint">
-                  Both open this page; right-click the toolbar icon to switch anytime.
-                </p>
-              </fieldset>
-
-              <fieldset class="settingsSection">
-                <legend id="davLabel">WebDAV credentials</legend>
-                <label for="davUser" id="userLabel">Username</label>
+              <label id="storageModeLabel" for="storageMode">Library storage</label>
+              <select id="storageMode">
+                <option value="davflare">Davflare</option>
+                <option value="webdav">WebDAV</option>
+                <option value="local">Local trial</option>
+              </select>
+              <p class="hint" id="storageModeHint"></p>
+              <div id="remoteSettings">
+                <label for="instanceUrl" id="urlLabel">Instance URL</label>
                 <input
-                  id="davUser"
+                  id="instanceUrl"
+                  type="url"
+                  inputmode="url"
+                  autocomplete="url"
+                  spellcheck="false"
+                  placeholder="https://your-domain.com"
+                />
+                <p class="hint" id="urlHint">
+                  Paste the Pages or custom-domain URL of your own Davflare instance.
+                </p>
+
+                <label for="bookmarkPath" id="pathLabel">Bookmark directory</label>
+                <input
+                  id="bookmarkPath"
                   type="text"
-                  autocomplete="off"
                   spellcheck="false"
                   autocapitalize="off"
+                  placeholder="bookmarks"
                 />
-                <label for="davPass" id="passLabel">Password</label>
-                <input
-                  id="davPass"
-                  type="password"
-                  autocomplete="new-password"
-                  spellcheck="false"
-                />
-                <p class="hint" id="davHint">
-                  Stored only on this device. Same values as your deployment's
-                  WEBDAV_USERNAME / WEBDAV_PASSWORD.
+                <p class="hint" id="pathHint">
+                  Relative to /webdav/. Default is "bookmarks".
                 </p>
-              </fieldset>
 
+                <fieldset class="settingsSection">
+                  <legend id="modeLabel">Default toolbar view</legend>
+                  <label class="radio" for="modeDrive">
+                    <input type="radio" id="modeDrive" name="toolbarMode" value="drive" />
+                    <span id="modeDriveText">Drive</span>
+                  </label>
+                  <label class="radio" for="modeBookmarks">
+                    <input type="radio" id="modeBookmarks" name="toolbarMode" value="bookmarks" />
+                    <span id="modeBookmarksText">Bookmark library</span>
+                  </label>
+                  <p class="hint" id="modeHint">
+                    Both open this page; right-click the toolbar icon to switch anytime.
+                  </p>
+                </fieldset>
+
+                <fieldset class="settingsSection">
+                  <legend id="davLabel">WebDAV credentials</legend>
+                  <label for="davUser" id="userLabel">Username</label>
+                  <input
+                    id="davUser"
+                    type="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    autocapitalize="off"
+                  />
+                  <label for="davPass" id="passLabel">Password</label>
+                  <input
+                    id="davPass"
+                    type="password"
+                    autocomplete="new-password"
+                    spellcheck="false"
+                  />
+                  <p class="hint" id="davHint">
+                    Stored only on this device. Same values as your deployment's
+                    WEBDAV_USERNAME / WEBDAV_PASSWORD.
+                  </p>
+                </fieldset>
+
+              </div>
+              <div class="settingsActions">
+                <button type="submit" id="settingsSave" class="primary">Save</button>
+                <button type="button" id="testConn" class="ghost">Test connection</button>
+                <p id="settingsStatus" class="status" role="status"></p>
+              </div>
+              <p id="probeStatus" class="status" role="status"></p>
               <fieldset class="settingsSection" id="storageSection">
                 <legend id="storageLegend">Library storage</legend>
                 <p class="hint" id="storagePathHint"></p>
@@ -300,12 +326,7 @@
                 <button type="button" id="shortcutsOpen" class="ghost">Open shortcut settings</button>
               </fieldset>
 
-              <div class="settingsActions">
-                <button type="submit" id="settingsSave" class="primary">Save</button>
-                <button type="button" id="testConn" class="ghost">Test connection</button>
-                <p id="settingsStatus" class="status" role="status"></p>
-              </div>
-              <p id="probeStatus" class="status" role="status"></p>
+              <a class="hint" target="_blank" rel="noopener noreferrer" href="https://github.com/fanchenggang/Davflare">☆ Star Davflare on GitHub</a>
             </form>
           </section>
         </div>
@@ -320,6 +341,14 @@
           <input id="addUrl" type="url" spellcheck="false" placeholder="https://…" />
           <label for="addTitleInput" id="addTitleLabel">Title</label>
           <input id="addTitleInput" type="text" spellcheck="false" />
+          <label id="addFolderLabel" for="addFolder"></label>
+          <input type="text" id="addFolder" list="folderOptionsList" />
+          <label id="addReadingLabel" for="addReading"></label>
+          <select id="addReading"></select>
+          <label id="addTagsLabel" for="addTags"></label>
+          <input type="text" id="addTags" spellcheck="false" placeholder="dev, docs" />
+          <label id="addNoteLabel" for="addNote"></label>
+          <textarea id="addNote" rows="2"></textarea>
           <p id="addError" class="status err" role="alert"></p>
         </div>
         <menu>
@@ -342,6 +371,7 @@
             <legend id="importAltLegend"></legend>
             <div class="snapActions">
               <button id="importBrowserBtn" class="ghost" type="button"></button>
+              <button id="importTrialBtn" class="ghost" type="button" hidden></button>
               <button id="importHamHomeBtn" class="ghost" type="button"></button>
             </div>
           </fieldset>
@@ -404,6 +434,7 @@
           <label for="tagUrlInput" id="tagUrlLabel">URL</label>
           <input id="tagUrlInput" type="url" spellcheck="false" />
           <p id="tagError" class="status err hidden" role="alert"></p>
+          <button id="mergeChanges" class="ghost" type="button" hidden></button>
           <label id="detailFolderLabel" for="detailFolder"></label>
           <input type="text" id="detailFolder" list="folderOptionsList" />
           <label id="readingLabel" for="reading"></label><select id="reading"></select>
@@ -484,6 +515,16 @@
       </form>
     </dialog>
 
+    <dialog id="collectionDialog" aria-labelledby="collectionHeading">
+      <form id="collectionForm">
+        <h2 id="collectionHeading"></h2>
+        <select id="collectionPicker"></select>
+        <input id="collectionName" maxlength="120" autocomplete="off" />
+        <p id="collectionMessage" role="status" class="status err"></p>
+        <div class="actions"><button class="ghost" type="button" id="collectionCancel"></button>
+        <button class="primary" type="submit" id="collectionConfirm"></button></div>
+      </form>
+    </dialog>
     <dialog id="batchMoveDialog" aria-labelledby="batchMoveTitle">
       <form id="batchMoveForm" novalidate>
         <h2 id="batchMoveTitle">Move bookmarks</h2>
@@ -623,6 +664,8 @@
       <button id="undoBtn" class="ghost" type="button"></button>
     </div>
 
+    <script src="credentials.js"></script>
+    <script src="localLibrary.js"></script>
     <script src="url.js"></script>
     <script src="bookmarks.js"></script>
     <script src="libraryTools.js"></script>
@@ -634,12 +677,33 @@
     <script src="tabRules.js"></script>
     <script src="hamhome.js"></script>
     <script src="snapshots.js"></script>
+    <script src="libraryActions.js"></script>
     <script src="virtualRows.js"></script><script src="studioTools.js"></script><script src="studio.js"></script>
     <script src="intelligence.js"></script>
     <script src="assistantDialog.js"></script>
+    <script src="library/copy.js"></script>
+    <script src="library/state.js"></script>
+    <script src="library/cache.js"></script>
+    <script src="library/sync.js"></script>
+    <script src="library/workspace.js"></script>
+    <script src="library/siteIcons.js"></script>
+    <script src="library/navigation.js"></script>
+    <script src="library/menus.js"></script>
+    <script src="library/selection.js"></script>
+    <script src="library/trash.js"></script>
+    <script src="library/renderer.js"></script>
+    <script src="library/publish.js"></script>
+    <script src="library/batch.js"></script>
+    <script src="library/windows.js"></script>
+    <script src="library/rules.js"></script>
+    <script src="library/snapshots.js"></script>
+    <script src="library/editor.js"></script>
+    <script src="library/filters.js"></script>
+    <script src="library/transfer.js"></script>
+    <script src="library/dialogs.js"></script>
+    <script src="library/events.js"></script>
+    <script src="collectionClient.js"></script>
+    <script src="library/collections.js"></script>
     <script src="bookmarksApp.js"></script>
-    <!-- 网盘视图是 Web 端 React App 的构建产物(npm run build:extension 生成),
-         文件缺失时 bookmarksApp 会显示构建提示并保留「新标签页打开」兜底。 -->
-    <script type="module" src="drive/drive.js"></script>
   </body>
 </html>
