@@ -168,7 +168,8 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
     // into the drive so the team can pick it up (slug "admin" only).
     if ((method === "GET" && url.pathname === "/admin/chat-history") || url.pathname === "/admin/chat-ws") {
       const config = await loadSiteConfig(context.env.BUCKET, "admin");
-      if (!config?.passwordHash || !(await sitePasswordAuthorized(context.request, config.passwordHash))) {
+      const cookieOk = !!config?.passwordHash && (context.request.headers.get("cookie") || "").includes(`wb_auth=${config.passwordHash}`);
+      if (!config?.passwordHash || (!cookieOk && !(await sitePasswordAuthorized(context.request, config.passwordHash)))) {
         return sitesUnauthorized();
       }
       if (!context.env.WORKBENCH_CHAT_KEY) return new Response("not configured", { status: 501 });
@@ -182,7 +183,7 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
       const resp = await fetch("https://gw.333200.xyz/mesh/workbench-chat", {
         headers: { "x-workbench-key": context.env.WORKBENCH_CHAT_KEY },
       });
-      return new Response(await resp.text(), { status: resp.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return new Response(await resp.text(), { status: resp.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Set-Cookie": `wb_auth=${config.passwordHash}; Path=/admin; HttpOnly; Secure; SameSite=Lax; Max-Age=86400` } });
     }
     if (method === "POST" && url.pathname === "/admin/chat") {
       const config = await loadSiteConfig(context.env.BUCKET, "admin");
