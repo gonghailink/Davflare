@@ -166,6 +166,24 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async (context) => {
   if (isSitesHost(host, context.env.SITES_HOST)) {
     // Team workbench chat inbox: password-gated POST writes a message file
     // into the drive so the team can pick it up (slug "admin" only).
+    if ((method === "GET" && url.pathname === "/admin/chat-history") || url.pathname === "/admin/chat-ws") {
+      const config = await loadSiteConfig(context.env.BUCKET, "admin");
+      if (!config?.passwordHash || !(await sitePasswordAuthorized(context.request, config.passwordHash))) {
+        return sitesUnauthorized();
+      }
+      if (!context.env.WORKBENCH_CHAT_KEY) return new Response("not configured", { status: 501 });
+      if (url.pathname === "/admin/chat-ws") {
+        // Event-driven push: proxy the WebSocket to the mesh hub so new
+        // team messages arrive by感应, not polling (saves CF requests).
+        return fetch("https://gw.333200.xyz/mesh/workbench-connect", {
+          headers: { Upgrade: "websocket", "x-workbench-key": context.env.WORKBENCH_CHAT_KEY },
+        });
+      }
+      const resp = await fetch("https://gw.333200.xyz/mesh/workbench-chat", {
+        headers: { "x-workbench-key": context.env.WORKBENCH_CHAT_KEY },
+      });
+      return new Response(await resp.text(), { status: resp.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
     if (method === "POST" && url.pathname === "/admin/chat") {
       const config = await loadSiteConfig(context.env.BUCKET, "admin");
       if (!config?.passwordHash || !(await sitePasswordAuthorized(context.request, config.passwordHash))) {
